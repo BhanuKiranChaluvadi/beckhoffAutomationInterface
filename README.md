@@ -1015,8 +1015,9 @@ project with no variants, use `"default": [ ... ]`.
 | `instruct` | `text` | `acceptance`: shows the text and waits for Enter. `test`: answered automatically. |
 | `confirm` | `text` | `acceptance`: asks the question, `y` or `n`; `n` fails the step. `test`: answered automatically. |
 
-A condition is `equals` or `notEquals` (optional `tolerance`), or `lessThan` and/or
-`greaterThan` (numbers only). `type` is `BOOL`, `BYTE`, `SINT`, `INT`, `UINT`, `DINT`, `UDINT`,
+A condition is `equals` or `notEquals` (optional `tolerance`), `contains` (a `STRING` holds this
+part, case counts, for example `"contains": "HETR_EXH_02"`), or `lessThan` and/or `greaterThan`
+(numbers only). `type` is `BOOL`, `BYTE`, `SINT`, `INT`, `UINT`, `DINT`, `UDINT`,
 `LINT`, `ULINT`, `REAL`, `LREAL` or `STRING(n)`. For an enum, use `INT`. You can omit `type` only
 for `true` or `false`. The tool reads the size of each symbol from the PLC. If `type` does not
 agree, the step fails and shows the PLC type.

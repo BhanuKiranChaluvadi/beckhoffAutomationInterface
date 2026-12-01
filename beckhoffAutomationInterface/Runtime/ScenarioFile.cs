@@ -21,7 +21,7 @@ namespace BeckhoffAutomationInterface.Runtime
     {
         static readonly string[] TopKeys = { "name", "tags", "requires", "timeoutS", "steps", "cleanup", "description", "comment",
             "purpose", "prepare", "estimateS", "simulationFault" };
-        static readonly string[] ComparisonKeys = { "equals", "notEquals", "lessThan", "greaterThan", "tolerance" };
+        static readonly string[] ComparisonKeys = { "equals", "notEquals", "contains", "lessThan", "greaterThan", "tolerance" };
 
         static readonly IReadOnlyDictionary<StepKind, string[]> StepKeys = new Dictionary<StepKind, string[]>
         {
@@ -396,12 +396,14 @@ namespace BeckhoffAutomationInterface.Runtime
 
             public Comparison Comparison(Dictionary<string, object> e, string type)
             {
-                bool hasEquals = e.ContainsKey("equals"), hasNot = e.ContainsKey("notEquals");
+                bool hasEquals = e.ContainsKey("equals"), hasNot = e.ContainsKey("notEquals"), hasContains = e.ContainsKey("contains");
                 bool hasLess = e.ContainsKey("lessThan"), hasGreater = e.ContainsKey("greaterThan");
-                if (!hasEquals && !hasNot && !hasLess && !hasGreater)
-                    throw Error("needs a condition: \"equals\", \"notEquals\", \"lessThan\" or \"greaterThan\"");
-                if ((hasEquals ? 1 : 0) + (hasNot ? 1 : 0) + (hasLess || hasGreater ? 1 : 0) > 1)
-                    throw Error("use \"equals\" or \"notEquals\" alone; only \"lessThan\" and \"greaterThan\" go together");
+                if (!hasEquals && !hasNot && !hasContains && !hasLess && !hasGreater)
+                    throw Error("needs a condition: \"equals\", \"notEquals\", \"contains\", \"lessThan\" or \"greaterThan\"");
+                if ((hasEquals ? 1 : 0) + (hasNot ? 1 : 0) + (hasContains ? 1 : 0) + (hasLess || hasGreater ? 1 : 0) > 1)
+                    throw Error("use \"equals\", \"notEquals\" or \"contains\" alone; only \"lessThan\" and \"greaterThan\" go together");
+                if (hasContains)
+                    return new Comparison { ContainsText = ContainedText(e, type) };
 
                 bool numeric = !PlcValue.IsBool(type) && !PlcValue.IsString(type);
                 var c = new Comparison();
@@ -434,6 +436,19 @@ namespace BeckhoffAutomationInterface.Runtime
                         throw Error("\"tolerance\" must not be negative");
                 }
                 return c;
+            }
+
+            // "contains": a part of a text; only for a STRING type, never empty (it would match every text)
+            string ContainedText(Dictionary<string, object> e, string type)
+            {
+                if (!PlcValue.IsString(type))
+                    throw Error(string.Format("\"contains\" needs a text type, not {0}", type));
+                if (e.ContainsKey("tolerance"))
+                    throw Error("\"tolerance\" goes only with \"equals\" or \"notEquals\" of a number type");
+                var text = (string)Value(e, "contains", type);
+                if (text.Length == 0)
+                    throw Error("\"contains\" must not be empty");
+                return text;
             }
 
             static bool IsNumber(object v) => v is int || v is long || v is decimal || v is double || v is float;

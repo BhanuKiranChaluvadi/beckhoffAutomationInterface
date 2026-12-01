@@ -110,11 +110,12 @@ namespace BeckhoffAutomationInterface.Runtime
 
     /// <summary>The condition of a waitUntil or check step. Values are bool, double or string
     /// (as PlcValue.Decode returns them). lessThan and greaterThan may be used together (a range);
-    /// equals and notEquals stand alone.</summary>
+    /// equals, notEquals and contains stand alone. contains: the text holds this part (case counts).</summary>
     sealed class Comparison
     {
         public object EqualsValue { get; set; }
         public object NotEqualsValue { get; set; }
+        public string ContainsText { get; set; }
         public double? LessThan { get; set; }
         public double? GreaterThan { get; set; }
         public double? Tolerance { get; set; }
@@ -132,6 +133,8 @@ namespace BeckhoffAutomationInterface.Runtime
                 return Same(actual, EqualsValue);
             if (NotEqualsValue != null)
                 return !Same(actual, NotEqualsValue);
+            if (ContainsText != null)
+                return actual is string text && text.IndexOf(ContainsText, StringComparison.Ordinal) >= 0;
             if (!(actual is double d))
                 return false;
             return (LessThan == null || d < LessThan.Value) && (GreaterThan == null || d > GreaterThan.Value);
@@ -153,6 +156,8 @@ namespace BeckhoffAutomationInterface.Runtime
                     return "= " + Show(EqualsValue, EqualsName) + tol;
                 if (NotEqualsValue != null)
                     return "<> " + Show(NotEqualsValue, NotEqualsName) + tol;
+                if (ContainsText != null)
+                    return "contains " + Quote(ContainsText);
                 var parts = new List<string>();
                 if (GreaterThan != null)
                     parts.Add("> " + Show(GreaterThan.Value, GreaterThanName));

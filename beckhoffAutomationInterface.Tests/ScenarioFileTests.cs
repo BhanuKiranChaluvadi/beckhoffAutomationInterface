@@ -100,7 +100,11 @@ namespace BeckhoffAutomationInterface.Tests
         [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""STRING(80)"", ""equals"": 7 }", "step 2: \"equals\" must be a text for type STRING(80)")]
         [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""INT"", ""equal"": 7 }", "step 2: unknown field \"equal\"")]
         [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""INT"" }", "step 2: needs a condition")]
-        [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""INT"", ""equals"": 1, ""lessThan"": 3 }", "step 2: use \"equals\" or \"notEquals\" alone")]
+        [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""INT"", ""equals"": 1, ""lessThan"": 3 }", "step 2: use \"equals\", \"notEquals\" or \"contains\" alone")]
+        [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""STRING(80)"", ""equals"": ""a"", ""contains"": ""a"" }", "step 2: use \"equals\", \"notEquals\" or \"contains\" alone")]
+        [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""INT"", ""contains"": ""1"" }", "step 2: \"contains\" needs a text type, not INT")]
+        [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""STRING(80)"", ""contains"": 7 }", "step 2: \"contains\" must be a text for type STRING(80)")]
+        [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""STRING(80)"", ""contains"": """" }", "step 2: \"contains\" must not be empty")]
         [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""BOOL"", ""lessThan"": 3 }", "step 2: \"lessThan\" and \"greaterThan\" need a number type, not BOOL")]
         [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""INT"", ""greaterThan"": 1, ""tolerance"": 1 }", "step 2: \"tolerance\" goes only with")]
         [InlineData(@"{ ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""INT"", ""equals"": 1, ""timeoutS"": 1 }", "step 2: unknown field \"timeoutS\"")]
@@ -125,6 +129,23 @@ namespace BeckhoffAutomationInterface.Tests
             var ex = Assert.Throws<ScenarioFormatException>(() => Parse(json));
             Assert.StartsWith("f.json: ", ex.Message);
             Assert.Contains(expected, ex.Message);
+        }
+
+        [Fact]
+        public void Parse_Contains_MatchesTextThatHoldsIt()
+        {
+            Scenario s = Parse(@"{ ""name"": ""n"", ""steps"": [
+                { ""do"": ""check"", ""symbol"": ""A.b"", ""type"": ""STRING(255)"", ""contains"": ""HETR_EXH_02"" },
+                { ""do"": ""waitUntil"", ""symbol"": ""A.b"", ""type"": ""STRING(255)"", ""contains"": ""ZoneSpread"", ""timeoutS"": 2 } ] }");
+
+            Comparison check = s.Steps[0].Condition;
+            Assert.Equal("HETR_EXH_02", check.ContainsText);
+            Assert.True(check.Matches("HETR_EXH: ZoneSpread 35 > 25 C hot HETR_EXH_01 cold HETR_EXH_02"));
+            Assert.False(check.Matches("HETR_EXH: ZoneSpread 35 > 25 C hot HETR_EXH_01 cold HETR_EXH_03"));
+            Assert.False(check.Matches("hetr_exh_02"));   // case counts, as in the PLC text
+            Assert.False(check.Matches(1.0));
+            Assert.Equal("contains 'HETR_EXH_02'", check.Text);
+            Assert.Equal("ZoneSpread", s.Steps[1].Condition.ContainsText);
         }
 
         [Theory]
