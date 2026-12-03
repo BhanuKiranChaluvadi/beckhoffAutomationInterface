@@ -12,8 +12,9 @@ namespace BeckhoffAutomationInterface.Sync
     /// another project can import them (CreateChild subtype 58) instead of building each object
     /// over COM again. bai never writes these files itself.
     /// Key: the source texts of the object with its METHODs and PROPERTYs (not its folder), the
-    /// TwinCAT version that saved the file, and the bai that sent the texts. A file is stored, and
-    /// found again, only while it holds every text of the source (SyncManifest.FileHoldsTexts).
+    /// TwinCAT version that saved the file, and how bai makes the objects (PlcObjectFormat, not the
+    /// bai build). A file is stored, and found again, only while it holds every text of the source
+    /// (SyncManifest.FileHoldsTexts).
     /// </summary>
     sealed class PlcObjectFileStore
     {
@@ -21,11 +22,11 @@ namespace BeckhoffAutomationInterface.Sync
 
         readonly string _directory;
 
-        public PlcObjectFileStore(string root, string twinCatVersion, string bai)
+        public PlcObjectFileStore(string root, string twinCatVersion, string objectFormat)
         {
             if (string.IsNullOrEmpty(twinCatVersion))
                 throw new ArgumentException("The TwinCAT version that saved the object files is required.", nameof(twinCatVersion));
-            _directory = Path.Combine(Path.GetFullPath(root), PlcSourceObject.Sha256(Encoding.UTF8.GetBytes(twinCatVersion + "\n" + bai)));
+            _directory = Path.Combine(Path.GetFullPath(root), PlcSourceObject.Sha256(Encoding.UTF8.GetBytes(twinCatVersion + "\n" + objectFormat)));
         }
 
         public static string DefaultRoot => Environment.GetEnvironmentVariable(EnvironmentVariable) ??

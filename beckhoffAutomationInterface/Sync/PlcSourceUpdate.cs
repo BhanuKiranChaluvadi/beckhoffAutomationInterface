@@ -83,7 +83,7 @@ namespace BeckhoffAutomationInterface.Sync
             // The sync manifest: objects whose source and project file are as recorded are not
             // read over COM. Not for an adopted project (a temporary copy, never saved).
             List<string> skip = useManifest
-                ? SyncManifest.Skippable(SyncManifest.Load(_options.SyncManifestPath, SyncManifest.CurrentBai), desiredPous, _options.PlcprojFilePath)
+                ? SyncManifest.Skippable(SyncManifest.Load(_options.SyncManifestPath, PlcObjectFormat.Identity), desiredPous, _options.PlcprojFilePath)
                 : new List<string>();
 
             Console.WriteLine("{0}: Syncing {1} PLC object(s)...", Now(), desiredPous.Count);
@@ -118,7 +118,7 @@ namespace BeckhoffAutomationInterface.Sync
         PlcObjectFileStore OpenStore()
         {
             string twinCat = PlcObjectFileStore.ProjectTwinCatVersion(_options.TsprojFilePath);
-            return twinCat == null ? null : new PlcObjectFileStore(PlcObjectFileStore.DefaultRoot, twinCat, SyncManifest.CurrentBai);
+            return twinCat == null ? null : new PlcObjectFileStore(PlcObjectFileStore.DefaultRoot, twinCat, PlcObjectFormat.Identity);
         }
 
         /// <summary>Imports the stored files of the objects the project lacks (PlcObjectImport),
@@ -177,7 +177,7 @@ namespace BeckhoffAutomationInterface.Sync
             string path = _options.SyncManifestPath;
             try
             {
-                SyncManifest manifest = SyncManifest.Record(SyncManifest.CurrentBai, desiredPous, _options.PlcprojFilePath);
+                SyncManifest manifest = SyncManifest.Record(PlcObjectFormat.Identity, desiredPous, _options.PlcprojFilePath);
                 manifest.Save(path);
                 Console.WriteLine("{0}: Sync manifest: {1} of {2} object(s) recorded.", Now(), manifest.Entries.Count, SyncManifest.Groups(desiredPous).Count);
             }

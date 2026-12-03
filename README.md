@@ -503,8 +503,8 @@ PROPERTYs), the SHA-256 of the texts bai sends and of its object file (`.TcPOU`,
 `.TcGVL`, `.TcIO`, as the `.plcproj` names it) after the save; an object is recorded only when
 its file holds every text. The next sync skips an object when both hashes are the same
 (`Sync complete (..., of which N not read: unchanged in the sync manifest)`). A changed source,
-a file saved again (an edit in XAE), or a missing manifest or one of another bai build: the
-object is compared as before. Deleting gone objects does not change.
+a file saved again (an edit in XAE), or a missing manifest or one of another object format
+(see Shared object files): the object is compared as before. Deleting gone objects does not change.
 
 | Option | Meaning |
 |---|---|
@@ -688,8 +688,12 @@ call per PLC folder) instead of building the object and its texts over COM. bai 
 these files itself.
 
 - Key: the source texts of the object with its methods and properties (not its folder), the
-  TwinCAT version that saved the project (`TcVersion` of the .tsproj) and the bai executable.
-  So one Lib object serves the NFLite machines, NFPro and the test projects.
+  TwinCAT version that saved the project (`TcVersion` of the .tsproj) and the object format of
+  bai (`PlcObjectFormat.Version`), not the bai build. So one Lib object serves the NFLite
+  machines, NFPro and the test projects, and a new bai keeps the store and the sync manifests.
+  Raise `PlcObjectFormat.Version` when a change can make XAE save other object files from the
+  same source; `PlcObjectFormatTests` fails on each change of the object writers
+  (`PouSyncEngine`, `PlcObjectImport`) until the hash in the test is set again.
 - A file is kept, and imported, only while it holds every source text.
 - After an import bai saves the project and checks each imported object: in its folder, with
   all its texts. If XAE did not keep one, the sync fails, names the objects and removes their

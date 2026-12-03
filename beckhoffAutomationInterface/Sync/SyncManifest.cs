@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using System.Web.Script.Serialization;
 using System.Xml;
@@ -18,11 +17,11 @@ namespace BeckhoffAutomationInterface.Sync
     /// "a file with this hash holds these texts". The next sync skips the COM read and compare of
     /// an object when both hashes are still the same (the file must be one the .plcproj names). A
     /// changed source, a file saved again (an edit in XAE), a missing or unreadable manifest, or a
-    /// manifest of another bai or format: the object is compared as before.
+    /// manifest of another object format (PlcObjectFormat) or file format: the object is compared as before.
     /// </summary>
     sealed class SyncManifest
     {
-        public const int Format = 2;
+        public const int Format = 3;
         public const string FileName = "bai-sync-manifest.json";
 
         public sealed class Entry
@@ -37,18 +36,11 @@ namespace BeckhoffAutomationInterface.Sync
             public string Disk { get; }
         }
 
-        public SyncManifest(string bai) { Bai = bai; }
+        public SyncManifest(string objectFormat) { ObjectFormat = objectFormat; }
 
-        public string Bai { get; }
+        /// <summary>The PlcObjectFormat identity of the bai that made the recorded objects.</summary>
+        public string ObjectFormat { get; }
         public Dictionary<string, Entry> Entries { get; } = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
-
-        /// <summary>This bai: its version and the SHA-256 of its program file (a rebuilt bai starts a new manifest).</summary>
-        public static string CurrentBai => _currentBai.Value;
-        static readonly Lazy<string> _currentBai = new Lazy<string>(() =>
-        {
-            string exe = Assembly.GetEntryAssembly()?.Location ?? typeof(SyncManifest).Assembly.Location;
-            return Cli.CliHelp.Version + " " + Sha256(File.ReadAllBytes(exe));
-        });
 
         /// <summary>Skip the COM read only when the source and the project file are both as recorded.</summary>
         internal static bool CanSkip(Entry entry, string sourceHash, string diskHash) =>
@@ -149,9 +141,9 @@ namespace BeckhoffAutomationInterface.Sync
 
         /// <summary>A new manifest after a sync and save: each group whose object file the .plcproj
         /// names and which holds its texts.</summary>
-        internal static SyncManifest Record(string bai, IEnumerable<StPouSource> sources, string plcprojPath)
+        internal static SyncManifest Record(string objectFormat, IEnumerable<StPouSource> sources, string plcprojPath)
         {
-            var manifest = new SyncManifest(bai);
+            var manifest = new SyncManifest(objectFormat);
             foreach (SavedFile saved in SavedFiles(sources, plcprojPath))
                 manifest.Entries[saved.Name] = new Entry(SourceHash(saved.Group), Sha256(saved.Bytes));
             return manifest;
@@ -212,8 +204,8 @@ namespace BeckhoffAutomationInterface.Sync
             }
         }
 
-        /// <summary>Null when the file is missing or unreadable, or from another bai or format.</summary>
-        public static SyncManifest Load(string path, string bai)
+        /// <summary>Null when the file is missing or unreadable, or of another object format or file format.</summary>
+        public static SyncManifest Load(string path, string objectFormat)
         {
             try
             {
@@ -222,10 +214,10 @@ namespace BeckhoffAutomationInterface.Sync
                 if (!(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(File.ReadAllText(path)) is Dictionary<string, object> d))
                     return null;
                 if (!(d.TryGetValue("format", out object f) && f is int format && format == Format)
-                    || !(d.TryGetValue("bai", out object b) && b as string == bai)
+                    || !(d.TryGetValue("objectFormat", out object o) && o as string == objectFormat)
                     || !(d.TryGetValue("entries", out object e) && e is Dictionary<string, object> entries))
                     return null;
-                var manifest = new SyncManifest(bai);
+                var manifest = new SyncManifest(objectFormat);
                 foreach (KeyValuePair<string, object> kv in entries)
                     if (kv.Value is Dictionary<string, object> v && v.TryGetValue("source", out object s) && s is string source
                         && v.TryGetValue("disk", out object k) && k is string disk)
@@ -245,7 +237,7 @@ namespace BeckhoffAutomationInterface.Sync
             foreach (KeyValuePair<string, Entry> kv in Entries.OrderBy(e => e.Key, StringComparer.Ordinal))
                 entries[kv.Key] = new Dictionary<string, object> { ["source"] = kv.Value.Source, ["disk"] = kv.Value.Disk };
             string json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(
-                new Dictionary<string, object> { ["format"] = Format, ["bai"] = Bai, ["entries"] = entries });
+                new Dictionary<string, object> { ["format"] = Format, ["objectFormat"] = ObjectFormat, ["entries"] = entries });
             string temp = path + ".tmp";
             File.WriteAllText(temp, json, new UTF8Encoding(false));
             if (File.Exists(path))
