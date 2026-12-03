@@ -27,12 +27,14 @@ namespace BeckhoffAutomationInterface.Cli
             "check parse|format <source> [--ignore <glob>]...\n  check events <source> --project <project>";
         public const string SyncUsage =
             "sync code|libs|io|events|variants|safety|tasks|all <source> --project <project> [--plc <name>] [--clean]\n" +
-            "       [--confirm-delete-io] [--ignore <glob>]... [--variant <name> | --all-variants] [--platform <name>]";
+            "       [--confirm-delete-io] [--ignore <glob>]... [--variant <name> | --all-variants] [--platform <name>]\n" +
+            "       [--activate umrt|local|<AMS-Net-ID>] [--delete-stale]";
         public const string ExportUsage =
             "export code|libs|io|events|tasks|safety|variants|native|links|all <output> --project <project> [--plc <name>] [--overwrite]\n" +
             "  export object <ObjectName> <output> --project <project> [--plc <name>] [--overwrite]";
         public const string InitUsage =
-            "init <source> --into <folder> [--name <name>] [--plc <name>] [--platform <name>] [--ignore <glob>]...";
+            "init <source> --into <folder> [--name <name>] [--plc <name>] [--platform <name>] [--ignore <glob>]...\n" +
+            "       [--activate umrt|local|<AMS-Net-ID>]";
         // Parsed in Runtime/RuntimeCommands.Test (runtime command style); the text is here with the others.
         public const string TestUsage =
             "test --target umrt|local|<AMS-Net-ID> --scenarios <file-or-folder> [--variant <name>] [--variants-file <variants.xml> | --groups <G1,G2>]\n" +
@@ -189,36 +191,51 @@ namespace BeckhoffAutomationInterface.Cli
             if (!SyncModes.ContainsKey(mode))
                 throw new UsageException("unknown 'sync' mode '" + mode + "'.", SyncUsage);
 
-            Args a = Args.Read(args, 2, SyncUsage, new[] { "--project", "--plc", "--ignore", "--variant", "--platform" },
+            Args a = Args.Read(args, 2, SyncUsage, new[] { "--project", "--plc", "--ignore", "--variant", "--platform", "--activate" },
                 // --confirm-delete is accepted and has no effect: PLC repository scripts still pass it.
-                new[] { "--clean", "--confirm-delete", "--confirm-delete-io", "--all-variants" });
+                new[] { "--clean", "--confirm-delete", "--confirm-delete-io", "--all-variants", "--delete-stale" });
             string source = SingleSource(a, "sync " + mode, SyncUsage);
             Config config = Config.Load(a, source, cwd);
             string project = a.Get("--project") ?? config.Project
                 ?? throw new UsageException("'sync " + mode + "' needs --project <project> (or project= in .stconfig).", SyncUsage);
             (string dest, string name) = OwnedProject.Resolve(project);
-            return Make(config, shell, a,
+            RunOptions options = Make(config, shell, a,
                 stages: SyncModes[mode],
                 sourceFolder: source,
                 destinationFolder: dest,
                 projectName: name,
                 plcProjectName: ProjectLocator.ResolvePlcName(ResolveTsproj(project, SyncUsage), a.Get("--plc")),
                 confirmDeleteIo: a.Has("--confirm-delete-io"));
+            options.ActivateTarget = ActivateTarget(a, SyncUsage);
+            options.DeleteStaleObjects = a.Has("--delete-stale");
+            return options;
+        }
+
+        /// <summary>--activate &lt;target&gt;, normalized; null when not given.</summary>
+        static string ActivateTarget(Args a, string usage)
+        {
+            string target = a.Get("--activate");
+            if (target == null)
+                return null;
+            try { return Runtime.RuntimeTargets.Normalize(target); }
+            catch (ArgumentException ex) { throw new UsageException(ex.Message, usage); }
         }
 
         static RunOptions ParseInit(string[] args, string shell, string cwd)
         {
-            Args a = Args.Read(args, 1, InitUsage, new[] { "--into", "--name", "--plc", "--ignore", "--platform" }, new string[0]);
+            Args a = Args.Read(args, 1, InitUsage, new[] { "--into", "--name", "--plc", "--ignore", "--platform", "--activate" }, new string[0]);
             string source = SingleSource(a, "init", InitUsage);
             Config config = Config.Load(a, source, cwd);
             string into = a.Get("--into") ?? throw new UsageException("'init' needs --into <folder> (where the new solution is created).", InitUsage);
-            return Make(config, shell, a,
+            RunOptions options = Make(config, shell, a,
                 stages: SyncStages.All,
                 sourceFolder: source,
                 destinationFolder: Path.GetFullPath(into),
                 projectName: a.Get("--name") ?? new DirectoryInfo(source).Name,
                 plcProjectName: a.Get("--plc"),
                 init: true);
+            options.ActivateTarget = ActivateTarget(a, InitUsage);
+            return options;
         }
 
         // ------------------------------------------------------------------ helpers

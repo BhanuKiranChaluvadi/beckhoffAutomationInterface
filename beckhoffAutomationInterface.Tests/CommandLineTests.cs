@@ -201,6 +201,22 @@ namespace BeckhoffAutomationInterface.Tests
         }
 
         [Fact]
+        public void Sync_And_Init_ActivateInTheSameSession_OnlyWhenAsked()
+        {
+            Assert.Null(Parse("sync", "all", _source, "--project", _ownedSln).ActivateTarget);
+            Assert.Equal("umrt", Parse("sync", "all", _source, "--project", _ownedSln, "--activate", "UmRT").ActivateTarget);
+            Assert.Equal("umrt", Parse("init", _source, "--into", _dir, "--activate", "umrt").ActivateTarget);
+            Rejected("unknown target", () => Parse("sync", "all", _source, "--project", _ownedSln, "--activate", "plc7"));
+        }
+
+        [Fact]
+        public void Sync_DeletesStaleObjects_OnlyWhenAsked()
+        {
+            Assert.False(Parse("sync", "all", _source, "--project", _ownedSln).DeleteStaleObjects);
+            Assert.True(Parse("sync", "all", _source, "--project", _ownedSln, "--delete-stale").DeleteStaleObjects);
+        }
+
+        [Fact]
         public void Sync_RefusesAProjectTheToolDidNotCreate_OrAMissingOne()
         {
             Rejected("not a project created by this tool", () => Parse("sync", "code", _source, "--project", _tsproj));

@@ -248,6 +248,16 @@ namespace BeckhoffAutomationInterface
         /// after the variant is selected (see Sync/CompilerDefines). Empty when none.</summary>
         public IReadOnlyList<string> Defines { get; }
 
+        /// <summary>--activate &lt;target&gt; (sync, init): after a passed build, activate the project on
+        /// this target in the same Visual Studio session (no second shell start, open and build,
+        /// as 'activate' needs). Normalized (see RuntimeTargets). Null: no activation.</summary>
+        public string ActivateTarget { get; internal set; }
+
+        /// <summary>--delete-stale (sync): delete the PLC objects whose source is gone or moved to another
+        /// folder before the code sync (as 'machine' does), so a kept project stays usable. Without it,
+        /// 'sync' only warns, and a moved object fails with "already exists".</summary>
+        public bool DeleteStaleObjects { get; internal set; }
+
         internal RunOptions(string sourceFolder, string destinationFolder, string projectName,
             SyncStages stages, bool init, bool checkEvents, bool parseOnly, IReadOnlyList<string> ignorePatterns, string exportObjectName, bool exportLinks, bool formatCheck, bool confirmDeleteIo, ReverseExports reverseExports, bool overwrite, string plcProjectName, string existingTsprojPath, bool configFileLoaded, string shell, bool clean, bool sourceFolderExplicit, string variant, bool allVariants, IReadOnlyList<string> defines = null, string targetPlatform = null)
         {

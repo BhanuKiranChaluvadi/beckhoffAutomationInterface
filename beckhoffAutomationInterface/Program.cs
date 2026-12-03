@@ -375,22 +375,58 @@ namespace BeckhoffAutomationInterface
             // direct .tsproj edits — `using` here just guarantees final disposal.
             // A failed stage ends the run with one ERROR line and exit 1, not an unhandled-exception
             // crash; the session is still closed (the catch runs after the using's Dispose).
-            try
+            // A shell that crashes or stops answering (RPC 0x800706BE, also while it closes) gets
+            // one more 'sync' with a new shell, as 'machine build' does: the sync is incremental.
+            // Not 'init': its first run may have created the solution already.
+            for (int attempt = 1; ; attempt++)
             {
-                using (var session = new TwinCatSession(options))
+                try
                 {
-                    var pipeline = new SyncPipeline(session, options, ignore);
-                    pipeline.Run();
-                    if (pipeline.Outcome.HasErrors) Environment.ExitCode = 1;
+                    using (var session = new TwinCatSession(options))
+                    {
+                        var pipeline = new SyncPipeline(session, options, ignore) { DeleteStaleObjects = options.DeleteStaleObjects };
+                        if (options.ActivateTarget != null)
+                            pipeline.AfterBuild = s => ActivateInSession(s, options, pipeline.Outcome);
+                        pipeline.Run();
+                        if (pipeline.Outcome.HasErrors) Environment.ExitCode = 1;
+                    }
+                    return;
+                }
+                catch (System.Runtime.InteropServices.COMException ex)
+                    when (attempt == 1 && !options.Init && Machines.MachineBuilder.IsShellCrash(ex.HResult))
+                {
+                    Console.WriteLine("{0}: the TwinCAT shell crashed or stopped answering ({1}); one more run with a new shell.",
+                        Now(), ex.Message);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is IOException || ex is UnauthorizedAccessException
+                                           || ex is FormatException || ex is ArgumentException || ex is System.Xml.XmlException
+                                           || ex is System.Runtime.InteropServices.COMException)
+                {
+                    Console.Error.WriteLine("ERROR: " + (ex.Data[TreeItemFactory.CreationContextKey] ?? ex.Message));
+                    Environment.Exit(1);
                 }
             }
-            catch (Exception ex) when (ex is InvalidOperationException || ex is IOException || ex is UnauthorizedAccessException
-                                       || ex is FormatException || ex is ArgumentException || ex is System.Xml.XmlException
-                                       || ex is System.Runtime.InteropServices.COMException)
-            {
-                Console.Error.WriteLine("ERROR: " + (ex.Data[TreeItemFactory.CreationContextKey] ?? ex.Message));
-                Environment.Exit(1);
-            }
         }
+
+        /// <summary>--activate: after a passed build, activate the open project in the same session
+        /// (what 'activate' does on a shadow copy after its own shell start, open and build).</summary>
+        static void ActivateInSession(TwinCatSession session, RunOptions options, PipelineOutcome outcome)
+        {
+            string target = options.ActivateTarget;
+            string netId = Runtime.RuntimeTargets.NetId(target);
+            Console.WriteLine("{0}: Activate on {1} ({2}), same session.", Now(), target, netId);
+            session.EnsureOpen(); // still open after the build: 'sync' has no step that closes it
+            if (!Runtime.RuntimeCommands.ActivateOpenProject(session.Vs, session.SysManager, options.PlcProjectName,
+                    options.Variant, new string[0], target, netId, ActivateTimeoutS, path => path))
+            {
+                outcome.Fail(PipelinePhase.Validation, "Activation failed; see above.");
+                return;
+            }
+            Console.WriteLine("{0}: ACTIVATED — boot project now: {1}", Now(),
+                Runtime.RuntimeTargets.CurrentBootProject(target) ?? "(none)");
+        }
+
+        /// <summary>Seconds to wait for the PLC to run after an in-session activation ('activate' default).</summary>
+        const int ActivateTimeoutS = 60;
     }
 }

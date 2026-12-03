@@ -102,6 +102,8 @@ namespace BeckhoffAutomationInterface.Cli
             ["--clean"] = "Perform a clean build.",
             ["--variant"] = "Select one project variant.",
             ["--all-variants"] = "Build every variant; cannot be combined with --variant.",
+            ["--activate"] = "After a passed build, activate on this target in the same shell session.",
+            ["--delete-stale"] = "Delete objects whose source is gone or moved to another folder.",
             ["--define"] = "Add a PLC compiler define. May be repeated.",
             ["--confirm-delete-io"] = "Allow I/O device recreation when its layout changes.",
             ["--overwrite"] = "Allow replacing files in the export folder.",

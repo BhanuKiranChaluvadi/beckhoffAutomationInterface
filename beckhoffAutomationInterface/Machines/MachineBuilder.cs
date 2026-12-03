@@ -251,16 +251,17 @@ namespace BeckhoffAutomationInterface.Machines
                                 outcome.Fail(PipelinePhase.Validation, problem);
                             }
                         };
+                    // In the build session (the project is still open): a release needs no other shell start.
+                    pipeline.CheckBuiltProject = s =>
+                    {
+                        if (!IsDrift(keep, outcome, ioFromManifest: !native) && !r.Simulation && !CheckNoSimulationDefine(s, options))
+                            outcome.Fail(PipelinePhase.Validation, "Release project contains SIMULATION.");
+                    };
                     pipeline.AfterBuild = s =>
                     {
                         // A kept project with I/O items the manifest no longer has: build fresh, activate that one.
                         if (IsDrift(keep, outcome, ioFromManifest: !native))
                             return;
-                        if (!r.Simulation && !CheckNoSimulationDefine(s, options))
-                        {
-                            outcome.Fail(PipelinePhase.Validation, "Release project contains SIMULATION.");
-                            return;
-                        }
                         if (!r.Activate)
                             return;
                         string links = MachineChecks.LinkResult(declaredLinks, outcome);
@@ -275,6 +276,7 @@ namespace BeckhoffAutomationInterface.Machines
                             return;
                         }
                         phase = "activate";
+                        s.EnsureOpen();
                         Console.WriteLine("{0}: Activate on UmRT_Default (SIMULATION, I/O disabled), same session.", Now());
                         row.Activate = Runtime.RuntimeCommands.ActivateOpenProject(s.Vs, s.SysManager, options.PlcProjectName, options.Variant,
                             new[] { SimulationDefine }, Runtime.RuntimeTargets.UmRt, r.ActivateNetId, r.TimeoutS, p => p) ? "PASS" : "FAIL";

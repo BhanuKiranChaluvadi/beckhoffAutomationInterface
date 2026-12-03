@@ -157,6 +157,7 @@ and a command-specific help hint.
 
 ```
 bai init <source> --into <folder> [--name <name>] [--plc <name>] [--platform <name>] [--ignore <glob>]...
+         [--activate umrt|local|<AMS-Net-ID>]
 ```
 
 - Makes `<folder>\<name>\<name>.sln` with a TwinCAT project and a PLC project. Then it runs
@@ -167,12 +168,14 @@ bai init <source> --into <folder> [--name <name>] [--plc <name>] [--platform <na
   `my-plc` before TwinCAT starts.
 - `--platform`: `TwinCAT RT (x86)`, `TwinCAT RT (x64)` or `TwinCAT OS (x64)`.
 - Only `init` can make a project. All other commands refuse a project that does not exist.
+- `--activate <target>`: see `sync`.
 
 ### `sync`: send the source to the project
 
 ```
 bai sync code|libs|io|events|variants|safety|tasks|all <source> --project <project>
          [--clean] [--confirm-delete-io] [--ignore <glob>]... [--variant <name> | --all-variants] [--platform <name>]
+         [--activate umrt|local|<AMS-Net-ID>] [--delete-stale]
 ```
 
 `--project` is the `.sln` that `init` made, its folder, or its `.tsproj`. `sync` accepts only a
@@ -191,6 +194,8 @@ project that `init` made.
 
 Order of `sync all`: variants, code, libraries, tasks, I/O tree, `.tsproj` edits (I/O templates
 and events), safety, I/O links, build. A missing manifest means "nothing to do" for its stage.
+When the shell crashes or stops answering (RPC error, also while it closes), `sync` runs once
+more with a new shell; `init` does not (its first run may have made the solution).
 
 | Option | Meaning |
 |---|---|
@@ -198,6 +203,8 @@ and events), safety, I/O links, build. A missing manifest means "nothing to do" 
 | `--confirm-delete-io` | Delete I/O items that `io-devices.xml` does not declare. Without it, the tool only shows a warning. It also lets the tool delete and make again a device of the wrong network layout. |
 | `--ignore <glob>` | Skip `.st` files that match. You can use it more than one time. |
 | `--variant`, `--all-variants` | The variants to build at the end (see `build`). |
+| `--delete-stale` | Before the code sync, delete the PLC objects whose `.st` is gone or moved to another folder (as `machine` does). Without it, `sync` only warns, and a moved object fails with "already exists". For a project made only from the source (benches). |
+| `--activate <target>` | After a passed build, activate the project on the target in the same shell session (also for `init`): the same steps as `activate`, without its second shell start, project open and build. A failed activation gives exit 1. |
 | `--platform` | The build platform (see `init`). |
 | `--confirm-delete` | Accepted, but has no effect. Scripts of the PLC repository still pass it. |
 

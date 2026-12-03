@@ -39,8 +39,14 @@ namespace BeckhoffAutomationInterface
         /// <summary>What this run found (drift, I/O warnings, links, build), as values.</summary>
         public PipelineOutcome Outcome { get; } = new PipelineOutcome();
 
-        /// <summary>Runs only after sync, compilation and final validation have succeeded.</summary>
+        /// <summary>Runs only after sync, compilation and final validation have succeeded. The
+        /// validation may have closed Visual Studio: call s.EnsureOpen() only when the project is
+        /// needed (a release then needs no third shell start).</summary>
         public Action<TwinCatSession> AfterBuild { get; set; }
+
+        /// <summary>Runs in the build session right after a passed build, while the project is still
+        /// open: checks of the built project that need no second shell start.</summary>
+        public Action<TwinCatSession> CheckBuiltProject { get; set; }
 
         /// <summary>Additional file checks after the project closes, before successful continuation.</summary>
         public Action ValidateBuild { get; set; }
@@ -156,7 +162,13 @@ namespace BeckhoffAutomationInterface
             }
             bool build = stages.HasFlag(SyncStages.Build);
             new PipelineCompletion(Outcome).Finish(
-                build ? (Action)(() => { _session.EnsureOpen(); RunBuild(); }) : null,
+                build ? (Action)(() =>
+                {
+                    _session.EnsureOpen();
+                    RunBuild();
+                    if (CheckBuiltProject != null && Outcome.BuildPassed)
+                        CheckBuiltProject(_session);
+                }) : null,
                 () =>
                 {
                     if (safety != null) CheckSafetyFilesAfterClose(safety);
@@ -166,12 +178,7 @@ namespace BeckhoffAutomationInterface
                         ValidateBuild();
                     }
                 }, build ? BeforeBuild : null,
-                () =>
-                {
-                    if (AfterBuild == null) return;
-                    _session.EnsureOpen();
-                    AfterBuild(_session);
-                });
+                () => AfterBuild?.Invoke(_session));
         }
 
         /// <summary>--export: write the named live PLC object's text back to its mirrored
