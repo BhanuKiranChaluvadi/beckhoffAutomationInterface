@@ -563,7 +563,7 @@ namespace BeckhoffAutomationInterface.Release
             return folder;
         }
 
-        /// <summary>HEAD plus the current source: every tracked and untracked (not ignored) file of the
+        /// <summary>HEAD plus the current source: the changed and untracked (not ignored) files of the
         /// build inputs, and what the working tree deleted. The difference is kept for review.</summary>
         static void OverlayWorkingTree(string repo, string snapshot, string bundle, string[] areas, List<string> inputChanges)
         {
@@ -572,7 +572,9 @@ namespace BeckhoffAutomationInterface.Release
             var keep = new HashSet<string>(current, StringComparer.Ordinal);
             foreach (string rel in Git(snapshot, new[] { "-c", "core.quotePath=false", "ls-files", "--" }.Concat(areas).ToArray()))
                 if (!keep.Contains(rel)) File.Delete(Path.Combine(snapshot, rel));
-            foreach (string rel in current)
+            // Copy only the changed files. An unchanged file keeps the bytes of the checkout (its line
+            // endings), so git in the snapshot sees the same changes as the release record.
+            foreach (string rel in inputChanges.Select(ChangedPath).Where(keep.Contains).Distinct(StringComparer.Ordinal))
             {
                 string target = Path.Combine(snapshot, rel);
                 Directory.CreateDirectory(Path.GetDirectoryName(target));
@@ -580,6 +582,14 @@ namespace BeckhoffAutomationInterface.Release
             }
             File.WriteAllLines(Path.Combine(bundle, "working-tree-changes.txt"), inputChanges);
             File.WriteAllText(Path.Combine(bundle, "working-tree.patch"), GitText(repo, new[] { "diff", "HEAD", "--" }.Concat(areas).ToArray()));
+        }
+
+        /// <summary>The path of one 'git status --porcelain' line; for a rename, the new path.</summary>
+        internal static string ChangedPath(string porcelainLine)
+        {
+            string path = porcelainLine.Substring(3);
+            int arrow = path.IndexOf(" -> ", StringComparison.Ordinal);
+            return (arrow >= 0 ? path.Substring(arrow + 4) : path).Trim('"');
         }
 
         /// <summary>The real compile step: the private BAI copy runs 'release compile'.</summary>

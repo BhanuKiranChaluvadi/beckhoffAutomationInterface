@@ -487,6 +487,35 @@ namespace BeckhoffAutomationInterface.Tests
             Assert.Matches(@"^M1-v-test-dirty-\d{8}-\d{6}$", Path.GetFileName(DefaultBundleName()));
         }
 
+        [Theory]
+        [InlineData(" M Lib/A.st", "Lib/A.st")]
+        [InlineData("?? Lib/New file.st", "Lib/New file.st")]
+        [InlineData("R  Lib/Old.st -> Lib/New.st", "Lib/New.st")]
+        [InlineData(" M \"Lib/Quoted name.st\"", "Lib/Quoted name.st")]
+        public void ChangedPathReadsOnePorcelainLine(string line, string path) =>
+            Assert.Equal(path, ReleaseBuilder.ChangedPath(line));
+
+        [Fact]
+        public void WorkingTreeWithOnlyLineEndingDifferencesIsNotDirty()
+        {
+            // A checkout writes CRLF; the working tree keeps the LF bytes that were committed. The overlay
+            // copies the LF file over the CRLF checkout: the content is the same, so the build is not dirty.
+            repo.Write(".gitattributes", "*.st text eol=crlf\n");
+            repo.Write("Lib/Math/F_Eol.st", "FUNCTION F_Eol : INT\nEND_FUNCTION\n");
+            Git("add", ".");
+            Git("commit", "-qm", "line endings");
+            bool? buildInfoDirty = null;
+            var record = ReleaseBuilder.Build(Request("line-endings", tag: null, workingTree: true), (a, manifestFile, work, d, e, f, g) =>
+            {
+                string source = Path.GetDirectoryName(manifestFile);
+                var manifest = MachineManifest.Load(manifestFile);
+                buildInfoDirty = BuildInfo.FromGit(source, "M1", manifest.BuildInputs, BuildInfo.RunGit, DateTime.UtcNow).Dirty;
+                return FakeCompile(a, manifestFile, work, d, e, f, g);
+            });
+            Assert.False((bool)record["sourceDirty"]);
+            Assert.False(buildInfoDirty);
+        }
+
         string DefaultBundleName()
         {
             var q = Request("unused", tag: null, workingTree: true); q.Bundle = null;
