@@ -74,6 +74,14 @@ namespace BeckhoffAutomationInterface.Runtime
             return scenarios;
         }
 
+        /// <summary>A JSON text, or a line comment outside a text.</summary>
+        static readonly Regex TextOrComment = new Regex(@"""(?:\\.|[^""\\])*""|//[^\r\n]*");
+
+        /// <summary>Replaces each "// comment" with spaces: the rest of the text keeps its position.
+        /// A "//" inside a text stays.</summary>
+        static string BlankComments(string json) =>
+            TextOrComment.Replace(json, m => m.Value[0] == '/' ? new string(' ', m.Length) : m.Value);
+
         /// <summary>names: the enums of the family under test; null = none (numbers only).</summary>
         internal static Scenario Parse(string json, string file, ScenarioNames names = null)
         {
@@ -81,7 +89,7 @@ namespace BeckhoffAutomationInterface.Runtime
             Dictionary<string, object> root;
             try
             {
-                root = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
+                root = new JavaScriptSerializer().DeserializeObject(BlankComments(json)) as Dictionary<string, object>;
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
             {

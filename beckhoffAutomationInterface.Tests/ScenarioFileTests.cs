@@ -177,6 +177,24 @@ namespace BeckhoffAutomationInterface.Tests
         }
 
         [Fact]
+        public void Parse_IgnoresLineComments_ButNotInsideAText()
+        {
+            Scenario s = Parse(
+                "// Top\r\n{ // after a bracket\r\n" +
+                "  \"name\": \"http://a \\\"// b\\\"\",  // it's a \"name\"\r\n" +
+                "  \"steps\": [ { \"do\": \"wait\", \"seconds\": 1 // Rejected: no { flow.\r\n } ]\r\n} // end");
+            Assert.Equal("http://a \"// b\"", s.Name);
+            Assert.Single(s.Steps);
+        }
+
+        [Fact]
+        public void Parse_RefusesAnotherCommentForm()
+        {
+            var ex = Assert.Throws<ScenarioFormatException>(() => Parse("{ \"name\": \"A\" # comment\n}"));
+            Assert.Contains("not valid JSON", ex.Message);
+        }
+
+        [Fact]
         public void LoadAll_ReadsEachFolder_AndRefusesTheSameFileInTwoFolders()
         {
             string root = Path.Combine(Path.GetTempPath(), "bai-scenarios-" + Guid.NewGuid().ToString("N"));

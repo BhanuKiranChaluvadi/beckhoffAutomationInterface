@@ -1010,6 +1010,9 @@ project with no variants, use `"default": [ ... ]`.
 }
 ```
 
+A scenario file can have `// comments`, on their own line or after a value. `bai` ignores them. A
+`//` inside a text is not a comment. JSON has no other comment form (`#` and `/* */` are errors).
+
 | Field | Meaning |
 |---|---|
 | `name` | Required. The name in the results. |
