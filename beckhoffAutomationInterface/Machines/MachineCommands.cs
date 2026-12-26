@@ -152,8 +152,14 @@ namespace BeckhoffAutomationInterface.Machines
                     throw new ArgumentException(problem);
                 if (!layout.Family.IsNative && !File.Exists(Path.Combine(layout.MachineFolder, "variants.xml")))
                     throw new ArgumentException("no variants.xml in " + layout.MachineFolder);
-                if (q.Command != "build" && (layout.Family.Tests == null || !Directory.Exists(MachineSources.RepoPath(manifest.Root, layout.Family.Tests))))
-                    throw new ArgumentException(string.Format("family '{0}' has no test folder (\"tests\" in {1}).", layout.Family.Name, MachineManifest.FileName));
+                if (q.Command != "build")
+                {
+                    if (layout.Family.Tests.Count == 0)
+                        throw new ArgumentException(string.Format("family '{0}' has no test folder (\"tests\" in {1}).", layout.Family.Name, MachineManifest.FileName));
+                    string missing = layout.Family.Tests.FirstOrDefault(t => !Directory.Exists(MachineSources.RepoPath(manifest.Root, t)));
+                    if (missing != null)
+                        throw new ArgumentException(string.Format("family '{0}': the test folder '{1}' does not exist (\"tests\" in {2}).", layout.Family.Name, missing, MachineManifest.FileName));
+                }
                 layouts.Add(layout);
             }
             return layouts;
@@ -404,10 +410,11 @@ namespace BeckhoffAutomationInterface.Machines
                 row.Verify = Runtime.RuntimeCommands.Verify(new[] { "verify", "--target", "umrt", "--expect", l.StartupExpect, "--variant", l.Machine }) == 0 ? "PASS" : "FAIL";
             if (row.Verify != "PASS")
                 return;
-            string tests = MachineSources.RepoPath(manifest.Root, l.Family.Tests);
-            List<NativeProject.FileEntry> scenarios = NativeProject.Inventory(tests);
+            List<NativeProject.FileEntry> Inventory() =>
+                l.Family.Tests.SelectMany(t => NativeProject.Inventory(MachineSources.RepoPath(manifest.Root, t))).ToList();
+            List<NativeProject.FileEntry> scenarios = Inventory();
             row.Tests = RunScenarios(q, manifest, l, several, out int executed);
-            if (NativeProject.Difference(scenarios, NativeProject.Inventory(tests)) != null)
+            if (NativeProject.Difference(scenarios, Inventory()) != null)
                 row.Tests = "FAIL (scenarios changed during the run)";
             if (row.Tests.StartsWith("PASS"))
                 Console.WriteLine("{0}: Validation record: {1}", Now(), MachineChecks.WriteValidationRecord(l.ValidationRecord,
@@ -421,8 +428,9 @@ namespace BeckhoffAutomationInterface.Machines
             // Never accept the result of an earlier run when the tool writes no report.
             if (File.Exists(junit))
                 File.Delete(junit);
-            var argv = new List<string> { "test", "--target", "umrt", "--scenarios", MachineSources.RepoPath(manifest.Root, l.Family.Tests),
-                "--family", l.Family.Name, "--manifest", manifest.File };
+            var argv = new List<string> { "test", "--target", "umrt", "--family", l.Family.Name, "--manifest", manifest.File };
+            foreach (string tests in l.Family.Tests)
+                argv.AddRange(new[] { "--scenarios", MachineSources.RepoPath(manifest.Root, tests) });
             // A native family has no variants: every scenario applies.
             if (!l.Family.IsNative)
                 argv.AddRange(new[] { "--variants-file", Path.Combine(l.MachineFolder, "variants.xml"), "--variant", l.Machine });

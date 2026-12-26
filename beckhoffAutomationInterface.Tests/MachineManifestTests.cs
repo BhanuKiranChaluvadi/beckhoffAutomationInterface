@@ -27,12 +27,34 @@ namespace BeckhoffAutomationInterface.Tests
             Assert.Equal("st", f.Kind);
             Assert.Equal("TwinCAT RT (x64)", f.Platform);
             Assert.Equal(new[] { "Lib", "App/NFLite" }, f.Sources);
+            Assert.Equal(new[] { "Tests/Integration/NFLite" }, f.Tests);
             Assert.Null(f.SimulationGas);
             Assert.Same(f, m.FamilyOf("google"));
             Assert.Equal("Google", m.Spelling("GOOGLE"));
             Assert.Null(m.FamilyOf("Unknown"));
             Assert.Equal(new[] { "Shark", "Google" }, m.AllMachines);
             Assert.Equal(@"C:\repo\Machines\NFLite\Google", f.MachineFolder(m.Root, "Google"));
+        }
+
+        static MachineFamily WithTests(string tests) => Assert.Single(MachineManifest.Parse(
+            Json().Replace("\"Tests/Integration/NFLite\"", tests), Path0).Families);
+
+        [Fact]
+        public void Tests_CanBeAListOfFolders()
+        {
+            Assert.Equal(new[] { "Tests/Shared", "Tests/NFLite" }, WithTests("[\"Tests/Shared\", \"Tests/NFLite\"]").Tests);
+            Assert.Empty(WithTests("null").Tests);
+        }
+
+        [Theory]
+        [InlineData("[]")]
+        [InlineData("[1]")]
+        [InlineData("[\"../Tests\"]")]
+        [InlineData("[\"Tests/A\", \"tests/a\"]")]      // the same folder
+        [InlineData("[\"Tests\", \"Tests/NFLite\"]")]   // one folder in the other: its files would run two times
+        public void Tests_RefusesAWrongList(string tests)
+        {
+            Assert.Throws<FormatException>(() => WithTests(tests));
         }
 
         [Fact]

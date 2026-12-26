@@ -11,7 +11,7 @@ namespace BeckhoffAutomationInterface.Runtime
     /// one testsuite, one testcase per scenario, with a failure or skipped element.</summary>
     static class JUnitReport
     {
-        public static XDocument Build(string suiteName, IReadOnlyList<ScenarioResult> results, string scenarioRoot, DateTime started)
+        public static XDocument Build(string suiteName, IReadOnlyList<ScenarioResult> results, IReadOnlyList<string> scenarioRoots, DateTime started)
         {
             var suite = new XElement("testsuite",
                 new XAttribute("name", suiteName),
@@ -25,7 +25,7 @@ namespace BeckhoffAutomationInterface.Runtime
             foreach (ScenarioResult r in results)
             {
                 var testcase = new XElement("testcase",
-                    new XAttribute("classname", ClassName(scenarioRoot, r.Scenario.File)),
+                    new XAttribute("classname", ClassName(scenarioRoots, r.Scenario.File)),
                     new XAttribute("name", r.Scenario.Name),
                     new XAttribute("time", Time(r.Seconds)));
                 if (r.Status == ScenarioStatus.Failed)
@@ -60,13 +60,14 @@ namespace BeckhoffAutomationInterface.Runtime
             report.Save(path);
         }
 
-        /// <summary>"sequences.heating" for &lt;root&gt;\sequences\heating.json: the path below the
+        /// <summary>"sequences.heating" for &lt;root&gt;\sequences\heating.json: the path below its
         /// scenario folder, without the extension, with dots.</summary>
-        internal static string ClassName(string scenarioRoot, string file)
+        internal static string ClassName(IReadOnlyList<string> scenarioRoots, string file)
         {
             string full = Path.GetFullPath(file);
-            string root = scenarioRoot == null ? null : Path.GetFullPath(scenarioRoot).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
-            string relative = root != null && full.StartsWith(root, StringComparison.OrdinalIgnoreCase)
+            string root = scenarioRoots.Select(r => Path.GetFullPath(r).TrimEnd('\\', '/') + Path.DirectorySeparatorChar)
+                .FirstOrDefault(r => full.StartsWith(r, StringComparison.OrdinalIgnoreCase));
+            string relative = root != null
                 ? full.Substring(root.Length)
                 : Path.GetFileName(full);
             string withoutExtension = Path.Combine(Path.GetDirectoryName(relative) ?? "", Path.GetFileNameWithoutExtension(relative));

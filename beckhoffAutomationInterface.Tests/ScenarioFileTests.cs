@@ -177,6 +177,34 @@ namespace BeckhoffAutomationInterface.Tests
         }
 
         [Fact]
+        public void LoadAll_ReadsEachFolder_AndRefusesTheSameFileInTwoFolders()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "bai-scenarios-" + Guid.NewGuid().ToString("N"));
+            string shared = Path.Combine(root, "Shared"), family = Path.Combine(root, "NFLite");
+            Directory.CreateDirectory(Path.Combine(shared, "commands"));
+            Directory.CreateDirectory(Path.Combine(family, "commands"));
+            try
+            {
+                const string step = @"""steps"": [ { ""do"": ""wait"", ""seconds"": 1 } ] }";
+                File.WriteAllText(Path.Combine(shared, "commands", "z.json"), @"{ ""name"": ""Shared"", " + step);
+                File.WriteAllText(Path.Combine(family, "commands", "a.json"), @"{ ""name"": ""Family"", " + step);
+                var problems = new List<string>();
+                Assert.Equal(new[] { "Shared", "Family" }, ScenarioFile.LoadAll(new[] { shared, family }, problems).Select(s => s.Name));
+                Assert.Empty(problems);
+
+                File.WriteAllText(Path.Combine(family, "commands", "Z.json"), @"{ ""name"": ""Copy"", " + step);
+                ScenarioFile.LoadAll(new[] { shared, family }, problems);
+                string problem = Assert.Single(problems);
+                Assert.Contains(Path.Combine(shared, "commands", "z.json"), problem);
+                Assert.Contains(Path.Combine(family, "commands", "Z.json"), problem);
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        [Fact]
         public void LoadAll_ReadsAFolderInPathOrder_AndCollectsProblems()
         {
             string root = Path.Combine(Path.GetTempPath(), "bai-scenarios-" + Guid.NewGuid().ToString("N"));
@@ -189,14 +217,14 @@ namespace BeckhoffAutomationInterface.Tests
                 File.WriteAllText(Path.Combine(root, "notes.txt"), "not a scenario");
 
                 var problems = new List<string>();
-                List<Scenario> scenarios = ScenarioFile.LoadAll(root, problems);
+                List<Scenario> scenarios = ScenarioFile.LoadAll(new[] { root }, problems);
 
                 Assert.Equal(new[] { "A", "B" }, scenarios.Select(s => s.Name));
                 Assert.Single(problems);
                 Assert.Contains("bad.json: step 1: unknown \"do\": 'jump'", problems[0]);
 
-                Assert.Single(ScenarioFile.LoadAll(Path.Combine(root, "a.json"), new List<string>()));
-                Assert.Throws<ArgumentException>(() => ScenarioFile.LoadAll(Path.Combine(root, "missing"), new List<string>()));
+                Assert.Single(ScenarioFile.LoadAll(new[] { Path.Combine(root, "a.json") }, new List<string>()));
+                Assert.Throws<ArgumentException>(() => ScenarioFile.LoadAll(new[] { Path.Combine(root, "missing") }, new List<string>()));
             }
             finally
             {
@@ -409,7 +437,7 @@ namespace BeckhoffAutomationInterface.Tests
             };
             results[1].Details.Add("PRG_Sequence.fbOrchestrator.sStatus = 'Invalid purge mode'");
 
-            XDocument doc = XDocument.Parse(JUnitReport.Build("bai test Shark", results, root, new DateTime(2026, 10, 16, 9, 0, 0)).ToString());
+            XDocument doc = XDocument.Parse(JUnitReport.Build("bai test Shark", results, new[] { root }, new DateTime(2026, 10, 16, 9, 0, 0)).ToString());
 
             XElement suite = doc.Root.Element("testsuite");
             Assert.Equal("testsuites", doc.Root.Name.LocalName);
@@ -436,7 +464,7 @@ namespace BeckhoffAutomationInterface.Tests
             passed.Details.Add("fault proof: with the fault it fails at step 2 (waitUntil), as expected");
             passed.Measurements.Add(new Measurement { Step = 2, Symbol = "MFCT_[3].Measure", Value = "98", Expected = "> 95 and < 105" });
 
-            XDocument doc = XDocument.Parse(JUnitReport.Build("bai test Google", new[] { passed }, root, new DateTime(2026, 11, 9, 9, 0, 0)).ToString());
+            XDocument doc = XDocument.Parse(JUnitReport.Build("bai test Google", new[] { passed }, new[] { root }, new DateTime(2026, 11, 9, 9, 0, 0)).ToString());
 
             Assert.Equal("fault proof: with the fault it fails at step 2 (waitUntil), as expected\n" +   // XML reads a line end as \n
                 "step 2: MFCT_[3].Measure = 98 (expected > 95 and < 105)",
@@ -450,17 +478,25 @@ namespace BeckhoffAutomationInterface.Tests
             var passed = new ScenarioResult { Scenario = new Scenario { Name = "Inert MFC", File = Path.Combine(root, "inert-mfc.json") }, Status = ScenarioStatus.Passed };
             passed.Measurements.Add(new Measurement { Step = 4, Symbol = "MFCT_[3].Measure", Value = "99.6", Expected = "> 95 and < 105" });
 
-            XDocument doc = XDocument.Parse(JUnitReport.Build("bai acceptance Google", new[] { passed }, root, new DateTime(2026, 11, 9, 9, 0, 0)).ToString());
+            XDocument doc = XDocument.Parse(JUnitReport.Build("bai acceptance Google", new[] { passed }, new[] { root }, new DateTime(2026, 11, 9, 9, 0, 0)).ToString());
 
             XElement testcase = doc.Root.Element("testsuite").Element("testcase");
             Assert.Equal("step 4: MFCT_[3].Measure = 99.6 (expected > 95 and < 105)", testcase.Element("system-out").Value);
         }
 
         [Fact]
+        public void JUnit_ClassNameIsThePathBelowTheFolderOfTheFile()
+        {
+            string shared = Path.Combine(Path.GetTempPath(), "Shared"), family = Path.Combine(Path.GetTempPath(), "NFLite");
+            Assert.Equal("commands.a", JUnitReport.ClassName(new[] { shared, family }, Path.Combine(shared, "commands", "a.json")));
+            Assert.Equal("faults.b", JUnitReport.ClassName(new[] { shared, family }, Path.Combine(family, "faults", "b.json")));
+        }
+
+        [Fact]
         public void JUnit_ClassNameOfASingleFile_IsItsName()
         {
             string file = Path.Combine(Path.GetTempPath(), "heating.json");
-            Assert.Equal("heating", JUnitReport.ClassName(file, file));
+            Assert.Equal("heating", JUnitReport.ClassName(new[] { file }, file));
         }
     }
 }

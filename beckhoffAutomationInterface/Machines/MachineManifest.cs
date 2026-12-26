@@ -239,7 +239,8 @@ namespace BeckhoffAutomationInterface.Machines
         public string Shared { get; private set; }
         /// <summary>GVL_BuildInfo.st, relative to the repository root (and to the build source folder).</summary>
         public string BuildInfo { get; private set; }
-        public string Tests { get; private set; }
+        /// <summary>The scenario folders, relative to the repository root. Empty: the family has no scenarios.</summary>
+        public IReadOnlyList<string> Tests { get; private set; }
         public IReadOnlyList<string> Machines { get; private set; }
         public SimulationGasSettings SimulationGas { get; private set; }
         /// <summary>Only for "kind": "native".</summary>
@@ -281,8 +282,7 @@ namespace BeckhoffAutomationInterface.Machines
             family.BuildInfo = Relative(MachineManifest.Text(f, "buildInfo", where, required: true), where);
             if (!family.Sources.Any(s => family.BuildInfo.StartsWith(s + "/", StringComparison.OrdinalIgnoreCase)))
                 throw new FormatException(where + ": \"buildInfo\" must be inside one of the \"sources\".");
-            string tests = MachineManifest.Text(f, "tests", where, required: false);
-            family.Tests = tests == null ? null : Relative(tests, where);
+            family.Tests = TestFolders(f, where);
             family.Machines = MachineManifest.List(f, "machines", where);
             string bad = family.Machines.FirstOrDefault(m => !MachineManifest.IsIdentifier(m));
             if (bad != null)
@@ -299,6 +299,24 @@ namespace BeckhoffAutomationInterface.Machines
                     throw new FormatException(where + ": a 'native' family has exactly one machine (one native configuration).");
             }
             return family;
+        }
+
+        /// <summary>"tests": one folder, or a list of folders (for example one that all families use and
+        /// one of the family). A folder inside another one is refused: its scenarios would run two times.</summary>
+        static List<string> TestFolders(Dictionary<string, object> f, string where)
+        {
+            if (!f.TryGetValue("tests", out object value) || value == null)
+                return new List<string>();
+            List<string> folders = (value is string
+                ? new List<string> { MachineManifest.Text(f, "tests", where, required: true) }
+                : MachineManifest.List(f, "tests", where)).Select(t => Relative(t, where)).ToList();
+            if (folders.Count == 0)
+                throw new FormatException(where + ": \"tests\" must name at least one folder.");
+            for (int i = 0; i < folders.Count; i++)
+                for (int k = 0; k < folders.Count; k++)
+                    if (i != k && (folders[i] + "/").StartsWith(folders[k] + "/", StringComparison.OrdinalIgnoreCase))
+                        throw new FormatException(string.Format("{0}: \"tests\": '{1}' is the same as '{2}' or inside it.", where, folders[i], folders[k]));
+            return folders;
         }
 
         /// <summary>A relative path below the repository root, with '/' separators.</summary>

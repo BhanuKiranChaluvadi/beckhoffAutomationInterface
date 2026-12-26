@@ -323,7 +323,7 @@ expected value. Exit code 0 = `VERIFY PASSED`. It needs no TwinCAT window.
 ### `test`: run scenarios
 
 ```
-bai test --target umrt|local|<AMS-Net-ID> --scenarios <file-or-folder> [--variant <name>]
+bai test --target umrt|local|<AMS-Net-ID> --scenarios <file-or-folder>... [--variant <name>]
          [--variants-file <variants.xml> | --groups <G1,G2>] [--tags <a,b>] [--exclude-tags <a,b>] [--junit <file>] [--timeout-seconds <s>]
          [--family <name>] [--manifest <file>]
 ```
@@ -332,7 +332,7 @@ bai test --target umrt|local|<AMS-Net-ID> --scenarios <file-or-folder> [--varian
 
 | Option | Meaning |
 |---|---|
-| `--scenarios` | One scenario file, or a folder. The tool reads all `*.json` files in the folder and its subfolders. |
+| `--scenarios` | One scenario file, or a folder. The tool reads all `*.json` files in the folder and its subfolders. You can give the option more than one time. Two folders must not have a file with the same relative path. |
 | `--variants-file`, `--variant` | Read the feature groups of the variant from `variants.xml`. If the file has one variant, `--variant` is not necessary. |
 | `--groups` | The feature groups, for example `PCV_MODBUS,SPECTROMETER_PLC`. Use it instead of `--variants-file`. |
 | `--tags` | Run only the scenarios that have one of these tags. |
@@ -368,7 +368,7 @@ The tool cannot recover from a lost PLC connection. Check the runtime before you
 ### `acceptance`: run scenarios on a real machine
 
 ```
-bai acceptance --target local|<AMS-Net-ID>|umrt --scenarios <file-or-folder> [--variant <name>]
+bai acceptance --target local|<AMS-Net-ID>|umrt --scenarios <file-or-folder>... [--variant <name>]
                [--variants-file <variants.xml> | --groups <G1,G2>] [--tags <a,b>] [--exclude-tags <a,b>] [--junit <file>] [--timeout-seconds <s>]
                [--family <name>] [--manifest <file>]
 ```
@@ -467,6 +467,11 @@ machines of the file.
                          "cycleTimeUs": 100000, "generator": ["python", "Tools/generate_app_gas_model.py", "{model}",
                          "App/NFLite", "{src}/App/NFLite/Simulation/GVL_SimulationGasModel.st"] } } } }
 ```
+
+`tests` is one folder or a list of folders. Use a list when families have the same scenarios, for example
+`["Tests/Integration/Shared", "Tests/Integration/NFLite"]`. The tool runs the scenarios of all the
+folders. It refuses a folder that is inside another folder of the list. It also refuses two files
+with the same relative path, because such a scenario would run two times.
 
 `machine build` does these steps for each machine:
 

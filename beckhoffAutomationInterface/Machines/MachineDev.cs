@@ -21,7 +21,7 @@ namespace BeckhoffAutomationInterface.Machines
         static readonly TimeSpan Debounce = TimeSpan.FromSeconds(1.5);
 
         /// <param name="run">Runs one round; returns its result. A result that starts with "STOP" ends the loop.</param>
-        public static void Watch(string repoRoot, IReadOnlyList<string> sources, string tests, IReadOnlyList<string> manifests,
+        public static void Watch(string repoRoot, IReadOnlyList<string> sources, IReadOnlyList<string> tests, IReadOnlyList<string> manifests,
             string stopFile, Func<DevStep, string> run)
         {
             var changed = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);

@@ -110,7 +110,7 @@ namespace BeckhoffAutomationInterface.Cli
             ["--target"] = "Runtime: umrt, local, or an AMS Net ID.",
             ["--expect"] = "Expectation JSON file to compare with live PLC values.",
             ["--timeout-seconds"] = "Positive timeout in seconds.",
-            ["--scenarios"] = "Scenario JSON file or folder (required).",
+            ["--scenarios"] = "Scenario JSON file or folder (required). May be repeated.",
             ["--variants-file"] = "variants.xml used to resolve feature groups.",
             ["--groups"] = "Comma-separated feature groups; alternative to --variants-file.",
             ["--tags"] = "Run scenarios matching these comma-separated tags.",

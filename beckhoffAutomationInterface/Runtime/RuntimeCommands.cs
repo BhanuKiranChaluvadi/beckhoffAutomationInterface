@@ -156,6 +156,7 @@ namespace BeckhoffAutomationInterface.Runtime
             CommandArgs a;
             string target, netId, variant;
             List<string> groups = null, tags, excludedTags;
+            IReadOnlyList<string> roots;
             List<Scenario> selected;
             ScenarioNames names;
             int timeoutS;
@@ -168,6 +169,7 @@ namespace BeckhoffAutomationInterface.Runtime
                     throw new ArgumentException("'" + name + "' needs --target umrt|local|<AMS-Net-ID> and --scenarios <file or folder>.");
                 if (a.Get("--groups") != null && a.Get("--variants-file") != null)
                     throw new ArgumentException("use --groups or --variants-file, not both.");
+                roots = a.GetAll("--scenarios");
                 timeoutS = 60;
                 if (a.Get("--timeout-seconds") != null && (!int.TryParse(a.Get("--timeout-seconds"), out timeoutS) || timeoutS <= 0))
                     throw new ArgumentException("--timeout-seconds needs a number of seconds (more than 0).");
@@ -181,7 +183,7 @@ namespace BeckhoffAutomationInterface.Runtime
                 else if (a.Get("--variants-file") != null)
                     groups = GroupsOfVariant(Sync.VariantManifestParser.Parse(a.Get("--variants-file")), a.Get("--variants-file"), ref variant);
                 // The enums of the family under test turn the names in the scenarios into numbers.
-                names = ScenarioNames.ForScenarios(a.Get("--scenarios"), a.Get("--family"), a.Get("--manifest"));
+                names = ScenarioNames.ForScenarios(roots, a.Get("--family"), a.Get("--manifest"));
             }
             catch (Exception ex) when (ex is ArgumentException || ex is Sync.VariantManifestException
                                        || ex is System.IO.IOException || ex is System.Xml.XmlException)
@@ -193,13 +195,13 @@ namespace BeckhoffAutomationInterface.Runtime
             var problems = new List<string>();
             try
             {
-                List<Scenario> all = ScenarioFile.LoadAll(a.Get("--scenarios"), problems, names);
+                List<Scenario> all = ScenarioFile.LoadAll(roots, problems, names);
                 selected = ScenarioFilter.ByTags(all, tags, excludedTags);
                 if (hardware)
                     problems.AddRange(ScenarioRunner.HardwareProblems(selected));
                 if (problems.Count == 0 && selected.Count == 0)
                     problems.Add(all.Count == 0
-                        ? "no scenario file (*.json) in " + a.Get("--scenarios")
+                        ? "no scenario file (*.json) in " + string.Join(", ", roots)
                         : string.Format("no scenario left after --tags {0} and --exclude-tags {1} ({2} scenario(s) found)",
                             tags.Count == 0 ? "(all)" : string.Join(",", tags), excludedTags.Count == 0 ? "(none)" : string.Join(",", excludedTags), all.Count));
             }
@@ -241,7 +243,7 @@ namespace BeckhoffAutomationInterface.Runtime
             DateTime started = DateTime.Now;
             Console.WriteLine("{0}: {1} on {2} ({3}), boot project: {4}", Now(), hardware ? "Acceptance" : "Test", target, netId,
                 RuntimeTargets.CurrentBootProject(target) ?? "(none)");
-            Console.WriteLine("{0}: {1} scenario(s) from {2}; feature groups: {3}", Now(), selected.Count, a.Get("--scenarios"),
+            Console.WriteLine("{0}: {1} scenario(s) from {2}; feature groups: {3}", Now(), selected.Count, string.Join(", ", roots),
                 groups == null ? "not given (scenarios with \"requires\" are skipped)" : groups.Count == 0 ? "(none)" : string.Join(", ", groups));
 
             List<ScenarioResult> results;
@@ -259,8 +261,7 @@ namespace BeckhoffAutomationInterface.Runtime
                     runner.Ask = AskUser;
                     runner.OnStart = s => Console.WriteLine("  RUN   {0}: {1}", s.Name, s.Purpose);
                 }
-                string root = a.Get("--scenarios");
-                results = runner.RunAll(selected, groups, timeoutS, r => PrintResult(r, root, hardware));
+                results = runner.RunAll(selected, groups, timeoutS, r => PrintResult(r, roots, hardware));
             }
 
             int failed = results.Count(r => r.Status == ScenarioStatus.Failed);
@@ -279,7 +280,7 @@ namespace BeckhoffAutomationInterface.Runtime
             {
                 try
                 {
-                    JUnitReport.Write(junit, JUnitReport.Build("bai " + name + " " + label, results, a.Get("--scenarios"), started));
+                    JUnitReport.Write(junit, JUnitReport.Build("bai " + name + " " + label, results, roots, started));
                     Console.WriteLine("{0}: JUnit XML: {1}", Now(), junit);
                 }
                 catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
@@ -303,9 +304,9 @@ namespace BeckhoffAutomationInterface.Runtime
             results.All(r => r.Status != ScenarioStatus.Failed) ? 0 : 1;
 
         /// <summary>measured: also each value read (acceptance evidence); 'test' keeps its short output.</summary>
-        static void PrintResult(ScenarioResult r, string root, bool measured)
+        static void PrintResult(ScenarioResult r, IReadOnlyList<string> roots, bool measured)
         {
-            string id = JUnitReport.ClassName(root, r.Scenario.File);
+            string id = JUnitReport.ClassName(roots, r.Scenario.File);
             string status = r.Status == ScenarioStatus.Passed ? "PASS" : r.Status == ScenarioStatus.Failed ? "FAIL" : "SKIP";
             Console.WriteLine("  {0}  {1}  {2}  ({3})", status, id, r.Scenario.Name,
                 r.Status == ScenarioStatus.Skipped ? r.Message : ScenarioNumbers.Seconds(r.Seconds));

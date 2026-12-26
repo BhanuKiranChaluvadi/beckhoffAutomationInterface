@@ -115,6 +115,11 @@ namespace BeckhoffAutomationInterface.Tests
             Assert.False(MachineCommands.Layouts(m, Parse("build", "M2"))[0].Dir.EndsWith("-sim"));
             Assert.EndsWith("-sim", MachineCommands.Layouts(m, Parse("build", "M2", "--simulation"))[0].Dir);
 
+            File.WriteAllText(repo.ManifestFile, File.ReadAllText(repo.ManifestFile).Replace(
+                "\"Tests/Integration/Fam\"", "[\"Tests/Integration/Shared\", \"Tests/Integration/Fam\"]"));
+            var ex = Assert.Throws<ArgumentException>(() => MachineCommands.Layouts(repo.Load(), Parse("test", "M1")));
+            Assert.Contains("Tests/Integration/Shared", ex.Message);
+
             Directory.Delete(repo.Path_("Tests/Integration/Fam"), recursive: true);
             Assert.Throws<ArgumentException>(() => MachineCommands.Layouts(m, Parse("test", "M1")));
         }

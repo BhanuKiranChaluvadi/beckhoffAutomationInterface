@@ -47,17 +47,17 @@ namespace BeckhoffAutomationInterface.Runtime
 
         /// <summary>
         /// The family under test of 'test' and 'acceptance': --family, else the one family whose name
-        /// is a folder of the scenario path (Tests\Acceptance\NFPro). The families and their sources
-        /// come from bai.machines.json: --manifest, else the first one above the scenario path.
+        /// is a folder of a scenario path (Tests\Acceptance\NFPro). The families and their sources
+        /// come from bai.machines.json: --manifest, else the first one above the first scenario path.
         /// When neither tells the family, the files may use numbers only. Throws ArgumentException
         /// for a --family or --manifest that cannot be used.
         /// </summary>
-        public static ScenarioNames ForScenarios(string scenarios, string family, string manifestPath)
+        public static ScenarioNames ForScenarios(IReadOnlyList<string> scenarios, string family, string manifestPath)
         {
             MachineManifest manifest;
             try
             {
-                manifest = MachineManifest.Load(MachineManifest.Find(manifestPath, scenarios));
+                manifest = MachineManifest.Load(MachineManifest.Find(manifestPath, scenarios[0]));
             }
             catch (Exception ex) when (ex is ArgumentException || ex is FormatException || ex is IOException || ex is UnauthorizedAccessException)
             {
@@ -76,9 +76,10 @@ namespace BeckhoffAutomationInterface.Runtime
             }
             else
             {
-                string full = Path.GetFullPath(scenarios), root = manifest.Root.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
-                string below = full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full.Substring(root.Length) : full;
-                var folders = new HashSet<string>(below.Split('\\', '/'), StringComparer.OrdinalIgnoreCase);
+                string root = manifest.Root.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+                var folders = new HashSet<string>(scenarios.Select(Path.GetFullPath)
+                    .Select(full => full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full.Substring(root.Length) : full)
+                    .SelectMany(below => below.Split('\\', '/')), StringComparer.OrdinalIgnoreCase);
                 found = manifest.Families.Where(f => folders.Contains(f.Name)).ToList();
                 if (found.Count != 1)
                     return Unknown(string.Format("the scenario path names {0} family of {1}", found.Count == 0 ? "no" : "more than one", families));

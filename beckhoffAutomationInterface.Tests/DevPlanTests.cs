@@ -6,7 +6,7 @@ namespace BeckhoffAutomationInterface.Tests
     public class DevPlanTests
     {
         static readonly string[] Sources = { "Lib", "App/NFLite" };
-        const string Tests = "Tests/Integration/NFLite";
+        static readonly string[] Tests = { "Tests/Integration/Shared", "Tests/Integration/NFLite" };
         static readonly string[] Manifests = { "Machines/NFLite", "bai.machines.json" };
 
         static DevStep For(params string[] changed) => DevPlan.For(changed, Sources, Tests, Manifests);
@@ -22,6 +22,7 @@ namespace BeckhoffAutomationInterface.Tests
         public void ChangedScenarioOnly_RunsTheTestsAgain()
         {
             Assert.Equal(DevStep.TestsOnly, For("Tests/Integration/NFLite/simulation/ozone-level.json"));
+            Assert.Equal(DevStep.TestsOnly, For("Tests/Integration/Shared/commands/a.json"));
         }
 
         [Fact]

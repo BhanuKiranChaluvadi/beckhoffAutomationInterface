@@ -244,10 +244,10 @@ namespace BeckhoffAutomationInterface.Tests
             Manifest();
             Write("Tests/Acceptance/NFPro/smoke/03-exhaust.json", "{}");
 
-            Assert.Equal(27, Valve(ScenarioNames.ForScenarios(Path.Combine(_repo.Root, "Tests", "Acceptance", "NFPro"), null, null)));
-            Assert.Equal(27, Valve(ScenarioNames.ForScenarios(Path.Combine(_repo.Root, "Tests", "Acceptance", "nfpro", "smoke", "03-exhaust.json"), null, null)));
+            Assert.Equal(27, Valve(ScenarioNames.ForScenarios(new[] { Path.Combine(_repo.Root, "Tests", "Acceptance", "NFPro") }, null, null)));
+            Assert.Equal(27, Valve(ScenarioNames.ForScenarios(new[] { Path.Combine(_repo.Root, "Tests", "Acceptance", "nfpro", "smoke", "03-exhaust.json") }, null, null)));
             Directory.CreateDirectory(Path.Combine(_repo.Root, "Tests", "Integration", "NFLite"));
-            Assert.Equal(29, Valve(ScenarioNames.ForScenarios(Path.Combine(_repo.Root, "Tests", "Integration", "NFLite"), null, null)));
+            Assert.Equal(29, Valve(ScenarioNames.ForScenarios(new[] { Path.Combine(_repo.Root, "Tests", "Integration", "NFLite") }, null, null)));
         }
 
         [Fact]
@@ -257,9 +257,9 @@ namespace BeckhoffAutomationInterface.Tests
             Directory.CreateDirectory(Path.Combine(_repo.Root, "Tests", "Integration", "NFLite"));
             string scenarios = Path.Combine(_repo.Root, "Tests", "Integration", "NFLite");
 
-            Assert.Equal(27, Valve(ScenarioNames.ForScenarios(scenarios, "nfpro", null)));
-            Assert.Equal(27, Valve(ScenarioNames.ForScenarios(Path.GetTempPath(), "NFPro", manifest)));
-            var ex = Assert.Throws<ArgumentException>(() => ScenarioNames.ForScenarios(scenarios, "Google", null));
+            Assert.Equal(27, Valve(ScenarioNames.ForScenarios(new[] { scenarios }, "nfpro", null)));
+            Assert.Equal(27, Valve(ScenarioNames.ForScenarios(new[] { Path.GetTempPath() }, "NFPro", manifest)));
+            var ex = Assert.Throws<ArgumentException>(() => ScenarioNames.ForScenarios(new[] { scenarios }, "Google", null));
             Assert.Equal("--family Google: not a family of " + manifest + " (NFPro, NFLite).", ex.Message);
         }
 
@@ -270,8 +270,8 @@ namespace BeckhoffAutomationInterface.Tests
             Directory.CreateDirectory(Path.Combine(_repo.Root, "Tests", "Shared"));
             Directory.CreateDirectory(Path.Combine(_repo.Root, "NFPro", "NFLite"));
 
-            ScenarioNames none = ScenarioNames.ForScenarios(Path.Combine(_repo.Root, "Tests", "Shared"), null, null);
-            ScenarioNames two = ScenarioNames.ForScenarios(Path.Combine(_repo.Root, "NFPro", "NFLite"), null, null);
+            ScenarioNames none = ScenarioNames.ForScenarios(new[] { Path.Combine(_repo.Root, "Tests", "Shared") }, null, null);
+            ScenarioNames two = ScenarioNames.ForScenarios(new[] { Path.Combine(_repo.Root, "NFPro", "NFLite") }, null, null);
 
             Assert.Equal("'E_ValveIdentifier.VALV_EX_PUMP': the family under test is not known (the scenario path names no family of NFPro, NFLite); give --family <name>", Refusal(none));
             Assert.Equal("'E_ValveIdentifier.VALV_EX_PUMP': the family under test is not known (the scenario path names more than one family of NFPro, NFLite); give --family <name>", Refusal(two));
@@ -284,11 +284,11 @@ namespace BeckhoffAutomationInterface.Tests
             string folder = TestProjects.NewTempDir("bai_names_nomanifest");
             try
             {
-                ScenarioNames names = ScenarioNames.ForScenarios(folder, null, null);
+                ScenarioNames names = ScenarioNames.ForScenarios(new[] { folder }, null, null);
                 Assert.Equal(1, ScenarioFile.Parse(OneStep(@"{ ""do"": ""send"", ""command"": 1 }"), "f.json", names).Steps[1].Command);
                 Assert.StartsWith("'E_ValveIdentifier.VALV_EX_PUMP': the family under test is not known (", Refusal(names));
                 Assert.EndsWith("); give --manifest <file> and --family <name>", Refusal(names));
-                Assert.Throws<ArgumentException>(() => ScenarioNames.ForScenarios(folder, "NFPro", null));
+                Assert.Throws<ArgumentException>(() => ScenarioNames.ForScenarios(new[] { folder }, "NFPro", null));
             }
             finally
             {

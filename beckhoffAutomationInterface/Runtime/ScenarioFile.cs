@@ -34,22 +34,34 @@ namespace BeckhoffAutomationInterface.Runtime
             [StepKind.Confirm] = new[] { "text" },
         };
 
-        /// <summary>One file, or every *.json below a folder (sorted by path). Returns the
-        /// scenarios and the problems of the files that could not be read.</summary>
-        public static List<Scenario> LoadAll(string path, List<string> problems, ScenarioNames names = null)
+        /// <summary>Each path is one file, or a folder with every *.json below it (sorted by path).
+        /// Returns the scenarios and the problems of the files that could not be read. Two files with
+        /// the same path below their folders are a problem: the reports could not tell them apart.</summary>
+        public static List<Scenario> LoadAll(IReadOnlyList<string> paths, List<string> problems, ScenarioNames names = null)
         {
-            List<string> files;
-            if (File.Exists(path))
-                files = new List<string> { path };
-            else if (Directory.Exists(path))
-                files = Directory.GetFiles(path, "*.json", SearchOption.AllDirectories)
-                    .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
-            else
-                throw new ArgumentException("scenario file or folder not found: " + path);
+            var files = new List<string>();
+            foreach (string path in paths)
+            {
+                if (File.Exists(path))
+                    files.Add(path);
+                else if (Directory.Exists(path))
+                    files.AddRange(Directory.GetFiles(path, "*.json", SearchOption.AllDirectories)
+                        .OrderBy(f => f, StringComparer.OrdinalIgnoreCase));
+                else
+                    throw new ArgumentException("scenario file or folder not found: " + path);
+            }
 
             var scenarios = new List<Scenario>();
+            var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (string file in files)
             {
+                string id = JUnitReport.ClassName(paths, file);
+                if (seen.TryGetValue(id, out string first))
+                {
+                    problems.Add(string.Format("the scenario '{0}' is in two places: {1} and {2}", id, first, file));
+                    continue;
+                }
+                seen[id] = file;
                 try
                 {
                     scenarios.Add(Parse(File.ReadAllText(file), file, names));

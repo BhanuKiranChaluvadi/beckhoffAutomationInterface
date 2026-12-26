@@ -21,9 +21,9 @@ namespace BeckhoffAutomationInterface.Machines
     {
         /// <param name="changed">Changed paths, relative to the repository root.</param>
         /// <param name="sources">The family's source folders (bai.machines.json "sources").</param>
-        /// <param name="tests">The family's scenario folder.</param>
+        /// <param name="tests">The family's scenario folders.</param>
         /// <param name="manifests">Folders or files whose change needs a full machine run.</param>
-        public static DevStep For(IEnumerable<string> changed, IReadOnlyList<string> sources, string tests, IReadOnlyList<string> manifests)
+        public static DevStep For(IEnumerable<string> changed, IReadOnlyList<string> sources, IReadOnlyList<string> tests, IReadOnlyList<string> manifests)
         {
             DevStep step = DevStep.None;
             foreach (string raw in changed)
@@ -33,7 +33,7 @@ namespace BeckhoffAutomationInterface.Machines
                     return DevStep.Stop;
                 if (path.EndsWith(".st", StringComparison.OrdinalIgnoreCase) && sources.Any(s => Under(path, s)))
                     step = DevStep.Rebuild;
-                else if (step == DevStep.None && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && Under(path, tests))
+                else if (step == DevStep.None && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && tests.Any(t => Under(path, t)))
                     step = DevStep.TestsOnly;
             }
             return step;
